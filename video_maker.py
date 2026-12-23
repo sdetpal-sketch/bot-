@@ -27,7 +27,7 @@ def get_font(size):
     return ImageFont.load_default()
 
 def get_hard_music(out_mp3="bg_music.mp3"):
-    queries = ["montagem phonk", "brazilian phonk", "metamorphosis", "aggressive phonk", "rave phonk", "drift phonk"]
+    queries = ["montagem phonk", "brazilian phonk", "metamorphosis", "aggressive phonk", "rave phonk", "cyberpunk beat"]
     q = random.choice(queries)
     api_url = H + D.join(["api", "deezer", "com"]) + S + "search?q=" + q + "&limit=30"
     try:
@@ -128,8 +128,7 @@ def make_overlay(hook_text, game_title, sub_text, channel_tag, out_png="overlay.
 
 def build_reels(video_url, hook_text, game_title, sub_text, channel_tag="", out_mp4="reels_ready.mp4"):
     raw_local = "raw_part.mp4"
-    # Скачиваем сразу в лёгком разрешении 854x480 и жёстко ограничиваем время 25 секундами
-    dl_cmd = ["ffmpeg", "-y", "-i", video_url, "-t", "38", "-vf", "scale=854:480", "-c:v", "libx264", "-preset", "ultrafast", "-an", raw_local]
+    dl_cmd = ["ffmpeg", "-y", "-i", video_url, "-t", "35", "-vf", "scale=854:480", "-c:v", "libx264", "-preset", "ultrafast", "-an", raw_local]
     try:
         dl_res = subprocess.run(dl_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
         if dl_res.returncode != 0 or not os.path.exists(raw_local):
@@ -137,22 +136,42 @@ def build_reels(video_url, hook_text, game_title, sub_text, channel_tag="", out_
     except subprocess.TimeoutExpired:
         return None
 
+    # Узнаём точную длительность скачанного куска, чтобы нарезка никогда не выходила за края!
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", raw_local],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
+    try:
+        dur = float(probe.stdout.decode().strip())
+    except Exception:
+        dur = 12.0
+
     overlay_png = make_overlay(hook_text, game_title, sub_text, channel_tag)
     chosen_music = get_hard_music()
 
-    filter_complex = (
-        "[0:v]trim=start=4:duration=2.0,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c0];"
-        "[0:v]trim=start=10:duration=2.0,setpts=PTS-STARTPTS,scale=1650:1240:force_original_aspect_ratio=increase,crop=1080:920[c1];"
-        "[0:v]trim=start=16:duration=2.0,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c2];"
-        "[0:v]trim=start=22:duration=2.0,setpts=PTS-STARTPTS,scale=1700:1275:force_original_aspect_ratio=increase,crop=1080:920[c3];"
-        "[0:v]trim=start=28:duration=2.0,setpts=PTS-STARTPTS,scale=1480:1110:force_original_aspect_ratio=increase,crop=1080:920[c4];"
-        "[0:v]trim=start=33:duration=2.2,setpts=PTS-STARTPTS,scale=1720:1290:force_original_aspect_ratio=increase,crop=1080:920[c5];"
-        "[c0][c1][c2][c3][c4][c5]concat=n=6:v=1:a=0,eq=contrast=1.15:saturation=1.3[fg];"
-        "[fg]split=2[fg_main][fg_bg];"
-        "[fg_bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:8,eq=brightness=-0.15[bg];"
-        "[bg][fg_main]overlay=0:480[composed];"
-        "[composed][1:v]overlay=0:0[outv]"
-    )
+    if dur >= 22:
+        step = (dur - 4) / 6.0
+        filter_complex = (
+            f"[0:v]trim=start={2:.1f}:duration=2.0,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c0];"
+            f"[0:v]trim=start={2+step:.1f}:duration=2.0,setpts=PTS-STARTPTS,scale=1650:1240:force_original_aspect_ratio=increase,crop=1080:920[c1];"
+            f"[0:v]trim=start={2+step*2:.1f}:duration=2.0,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c2];"
+            f"[0:v]trim=start={2+step*3:.1f}:duration=2.0,setpts=PTS-STARTPTS,scale=1700:1275:force_original_aspect_ratio=increase,crop=1080:920[c3];"
+            f"[0:v]trim=start={2+step*4:.1f}:duration=2.0,setpts=PTS-STARTPTS,scale=1480:1110:force_original_aspect_ratio=increase,crop=1080:920[c4];"
+            f"[0:v]trim=start={2+step*5:.1f}:duration=2.0,setpts=PTS-STARTPTS,scale=1720:1290:force_original_aspect_ratio=increase,crop=1080:920[c5];"
+            "[c0][c1][c2][c3][c4][c5]concat=n=6:v=1:a=0,eq=contrast=1.15:saturation=1.3[fg];"
+            "[fg]split=2[fg_main][fg_bg];"
+            "[fg_bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:8,eq=brightness=-0.15[bg];"
+            "[bg][fg_main]overlay=0:480[composed];"
+            "[composed][1:v]overlay=0:0[outv]"
+        )
+    else:
+        filter_complex = (
+            "[0:v]trim=start=1:duration=11,setpts=PTS-STARTPTS,scale=1500:1125:force_original_aspect_ratio=increase,crop=1080:920,eq=contrast=1.15:saturation=1.3[fg];"
+            "[fg]split=2[fg_main][fg_bg];"
+            "[fg_bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:8,eq=brightness=-0.15[bg];"
+            "[bg][fg_main]overlay=0:480[composed];"
+            "[composed][1:v]overlay=0:0[outv]"
+        )
 
     cmd = ["ffmpeg", "-y", "-i", raw_local, "-i", overlay_png]
     if chosen_music:
@@ -174,6 +193,7 @@ def build_reels(video_url, hook_text, game_title, sub_text, channel_tag="", out_
     try:
         res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=45)
         if res.returncode != 0:
+            print("FFmpeg err:", res.stderr.decode("utf-8", errors="ignore")[-400:])
             return None
     except subprocess.TimeoutExpired:
         return None
