@@ -51,14 +51,14 @@ def make_daily_reels():
             if movies:
                 m = movies[0]
                 mp4_dict = m.get("mp4", {})
-                video_url = mp4_dict.get("480") or mp4_dict.get("max") or m.get("hls_h264") or m.get("dash_h264")
+                video_url = mp4_dict.get("480") or mp4_dict.get("max") or m.get("hls_h264")
         except Exception as e:
             print("App err:", e)
 
         if not video_url:
             continue
 
-        print("Building reels for:", title, video_url[:40])
+        print("Building reels for:", title)
         hook = f"В Steam сейчас отдают {title} за -{discount}%"
         badge = f"~{final_rub} ₽ вместо {orig_rub} ₽ — ссылка в шапке 👇"
         mp4_path = build_reels(video_url, hook, badge)
