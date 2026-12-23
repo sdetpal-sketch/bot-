@@ -59,21 +59,20 @@ def wrap_text(text, font, max_width, draw):
         lines.append(cur)
     return "\n".join(lines)
 
-def make_overlay(hook_text, discount_tag, sub_text, out_png="overlay.png"):
+def make_overlay(hook_text, game_title, sub_text, out_png="overlay.png"):
     W, H_IMG = 1080, 1920
     img = Image.new("RGBA", (W, H_IMG), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    # Лёгкое затемнение сверху и снизу, чтобы текст читался на 100% на любом экшене
-    for y in range(0, 520):
-        alpha = int(170 * (1 - y / 520))
+    for y in range(0, 560):
+        alpha = int(185 * (1 - y / 560))
         draw.line([(0, y), (W, y)], fill=(0, 0, 0, alpha))
-    for y in range(1320, H_IMG):
-        alpha = int(190 * ((y - 1320) / 600))
+    for y in range(1340, H_IMG):
+        alpha = int(200 * ((y - 1340) / 580))
         draw.line([(0, y), (W, y)], fill=(0, 0, 0, alpha))
 
-    # Верхний эдиторский текст без рамки — белый жирный с жёсткой чёрной обводкой
-    font_hook = get_font(66)
+    # 1. Главный цепляющий хук сверху (белый + мягкий жёлтый акцент, без коробок)
+    font_hook = get_font(62)
     wrapped_hook = wrap_text(hook_text.upper(), font_hook, 940, draw)
     draw.multiline_text(
         (W // 2, 230),
@@ -87,24 +86,14 @@ def make_overlay(hook_text, discount_tag, sub_text, out_png="overlay.png"):
         spacing=14
     )
 
-    # Яркая стимовская зелёная плашка со скидкой по центру-низу
-    font_disc = get_font(76)
-    bbox_d = draw.textbbox((0, 0), discount_tag, font=font_disc)
-    dw, dh = bbox_d[2] - bbox_d[0], bbox_d[3] - bbox_d[1]
-
-    px1, py1 = (W - dw) // 2 - 48, 1380
-    px2, py2 = (W + dw) // 2 + 48, 1380 + dh + 44
-    draw.rounded_rectangle([px1, py1, px2, py2], radius=22, fill=(164, 208, 7, 255))
-    draw.text((W // 2, py1 + 20), discount_tag, font=font_disc, fill=(20, 28, 10, 255), anchor="ma")
-
-    # Белая подпись под зелёной плашкой
-    font_sub = get_font(48)
-    wrapped_sub = wrap_text(sub_text, font_sub, 920, draw)
+    # 2. Название игры аккуратно снизу
+    font_title = get_font(56)
+    wrapped_title = wrap_text(game_title.upper(), font_title, 920, draw)
     draw.multiline_text(
-        (W // 2, py2 + 26),
-        wrapped_sub,
-        font=font_sub,
-        fill=(255, 255, 255, 255),
+        (W // 2, 1410),
+        wrapped_title,
+        font=font_title,
+        fill=(255, 224, 102, 255),
         stroke_width=5,
         stroke_fill=(0, 0, 0, 255),
         anchor="ma",
@@ -112,14 +101,28 @@ def make_overlay(hook_text, discount_tag, sub_text, out_png="overlay.png"):
         spacing=10
     )
 
+    # 3. Ненавязчивая подпись со скидкой (без кричащей рекламы)
+    font_sub = get_font(42)
+    wrapped_sub = wrap_text(sub_text, font_sub, 920, draw)
+    draw.multiline_text(
+        (W // 2, 1510),
+        wrapped_sub,
+        font=font_sub,
+        fill=(235, 235, 240, 255),
+        stroke_width=4,
+        stroke_fill=(0, 0, 0, 255),
+        anchor="ma",
+        align="center",
+        spacing=8
+    )
+
     img.save(out_png)
     return out_png
 
-def build_reels(video_url, hook_text, discount_tag, sub_text, out_mp4="reels_ready.mp4"):
-    overlay_png = make_overlay(hook_text, discount_tag, sub_text)
+def build_reels(video_url, hook_text, game_title, sub_text, out_mp4="reels_ready.mp4"):
+    overlay_png = make_overlay(hook_text, game_title, sub_text)
     chosen_music = get_phonk_music()
 
-    # Берём 3 динамичных куска по 2.5 сек из середины/конца трейлера (18с, 32с, 46с) и кропаем на весь экран 9:16
     filter_complex = (
         "[0:v]trim=start=18:duration=2.6,setpts=PTS-STARTPTS[v0];"
         "[0:v]trim=start=32:duration=2.6,setpts=PTS-STARTPTS[v1];"
@@ -150,6 +153,5 @@ def build_reels(video_url, hook_text, discount_tag, sub_text, out_mp4="reels_rea
 
     res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if res.returncode != 0:
-        print("FFmpeg err:", res.stderr.decode("utf-8", errors="ignore")[-400:])
         return None
     return out_mp4 if os.path.exists(out_mp4) else None
