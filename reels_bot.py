@@ -33,7 +33,6 @@ def make_daily_reels():
     channel_posts = load_json(POSTED_FILE)
     reels_hist = load_json(REELS_HISTORY)
 
-    # 1. Сначала ищем игры, которые УЖЕ есть в твоём ТГК
     steam_ids = []
     for item in reversed(channel_posts):
         if isinstance(item, str) and item.startswith("steam_"):
@@ -44,7 +43,6 @@ def make_daily_reels():
             except Exception:
                 pass
 
-    # 2. Если по всем играм из ТГК ролики уже сделаны — берём свежую игру из топа скидок Steam
     if not steam_ids:
         try:
             spec = requests.get(STEAM_SPEC, timeout=15).json()
@@ -79,7 +77,6 @@ def make_daily_reels():
             if not video_url:
                 continue
 
-            # Если этой игры ещё не было в ТГК — сначала публикуем её в канал, чтобы пост и Reels совпадали!
             gid = f"steam_{app_id}"
             if gid not in channel_posts and CHANNEL_ID:
                 desc = app_info.get("short_description", "").replace("&quot;", '"').replace("&amp;", "&").strip()
@@ -101,36 +98,40 @@ def make_daily_reels():
                     channel_posts.append(gid)
                     save_json(POSTED_FILE, channel_posts)
 
-            hooks = [
-                "ИГРА, ПОСЛЕ КОТОРОЙ ВСЕ ОСТАЛЬНЫЕ КАЖУТСЯ СКУЧНЫМИ",
-                "ПОЧЕМУ ЭТА ИГРА РАЗОРВАЛА TWITCH И STEAM",
-                "ТОТ САМЫЙ ШЕДЕВР, КОТОРЫЙ ТЫ ПОЧЕМУ-ТО ЕЩЁ НЕ ПРОШЁЛ",
-                "СЮЖЕТ, КОТОРЫЙ ЛОМАЕТ МОЗГ В ПЕРВЫЕ 15 МИНУТ",
-                "ИГРА, В КОТОРУЮ ЗАЛИПАЕШЬ ДО 5 УТРА БЕЗ ОСТАНОВКИ"
+            # Чередуем жизненные мемы-байты на пересылку другу и мощные геймерские хуки
+            meme_hooks = [
+                "«БРО, ПОГНАЛИ НА ОДНУ КАТОЧКУ И СПАТЬ» — МЫ В 03:45 НОЧИ:",
+                "ОТПРАВЬ ТОМУ САМОМУ ТИММЕЙТУ, С КОТОРЫМ ВЫ ВСЁ ЕЩЁ НЕ ПРОШЛИ ЭТУ ИМБУ",
+                "КОГДА СКИНУЛИСЬ С БРО НА ИГРУ ПО СКИДКЕ И ПРОПАЛИ ИЗ РЕАЛЬНОЙ ЖИЗНИ НА ВЫХОДНЫЕ",
+                "МОЙ МОЗГ НА ПАРАХ ВСПОМИНАЕТ, ЧТО В STEAM СЕЙЧАС ОТДАЮТ ЭТОТ ШЕДЕВР ЗА КОПЕЙКИ",
+                "ТОТ САМЫЙ ДРУГ, КОТОРЫЙ ГОВОРИЛ «ДА ОНА СКУЧНАЯ», А ПОТОМ НАИГРАЛ 300 ЧАСОВ",
+                "ИГРА, ПОСЛЕ КОТОРОЙ ВСЕ ОСТАЛЬНЫЕ КАЖУТСЯ ПРЕСНЫМИ",
+                "СЮЖЕТ, КОТОРЫЙ ЛОМАЕТ МОЗГ УЖЕ В ПЕРВЫЕ 15 МИНУТ"
             ]
-            sub_text = f"Сейчас в Steam за {final_rub} ₽ (-{discount}%)" if discount > 0 else "Уже в нашей подборке лучших игр"
+            sub_text = f"Сейчас в Steam за {final_rub} ₽ (-{discount}%)" if discount > 0 else "Уже лежит в нашей подборке"
 
-            mp4_path = build_reels(video_url, random.choice(hooks), title, sub_text, CHANNEL_ID)
+            mp4_path = build_reels(video_url, random.choice(meme_hooks), title, sub_text, CHANNEL_ID)
 
             if mp4_path:
                 clean_tag = "".join(c for c in title.lower() if c.isalnum())
                 baits = [
-                    "Кто уже проходил — 10/10 или переоценена? Пиши в комменты 👇",
-                    "Сколько часов в ней оставили? Делитесь в комментах 👇",
-                    "Взяли бы себе за такой прайс или мимо? 👇"
+                    "Отправляй тому самому тиммейту, с кем залетел бы сюда прямо сейчас 👇",
+                    "Кто уже проходил — 10/10 или переоценена? Спорим в комментах 👇",
+                    "Сколько часов жизни оставили здесь? Пишите в комменты 👇",
+                    "Тегай друга, который вечно говорит «давай по одной и спать» 👇"
                 ]
                 cap = (
-                    f"🎬 <b>Готовый динамичный Reels (игра уже в твоём ТГК!):</b>\n\n"
-                    f"<b>{title}</b> — сейчас в Steam со скидкой {discount}% (~{final_rub} ₽). Прямую ссылку закинула в наш ТГК в шапке профиля 👆\n\n"
+                    f"🎬 <b>Готовый 12-сек мем-Reels (под твой ТГК):</b>\n\n"
+                    f"<b>{title}</b> сейчас в Steam за ~{final_rub} ₽ (-{discount}%). Прямую ссылку оставила в нашем ТГ в шапке профиля 👆\n\n"
                     f"{random.choice(baits)}\n\n"
-                    f"#steam #{clean_tag} #игрынапк #вочтопоиграть #геймеры #twitch"
+                    f"#steam #{clean_tag} #мемыигры #игрынапк #геймеры #тиммейт"
                 )
                 with open(mp4_path, "rb") as vf:
                     r = requests.post(
                         TG_API + S + "sendVideo",
                         data={"chat_id": ADMIN_ID, "caption": cap, "parse_mode": "HTML"},
                         files={"video": vf},
-                        timeout=55
+                        timeout=60
                     )
                 if r.status_code == 200:
                     reels_hist.append(app_id)
