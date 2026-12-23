@@ -6,9 +6,9 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 CHANNEL_ID = os.environ["CHANNEL_ID"]
 HISTORY_FILE = "posted.json"
 
-TG_API = "https://" + "api.telegram.org/bot" + BOT_TOKEN
-GP_API = "https://" + "gamerpower.com"
-CS_API = "https://" + "cheapshark.com"
+TG_API = "https://api." + "telegram.org/bot" + BOT_TOKEN
+GP_API = "https://www." + "gamerpower.com"
+CS_API = "https://www." + "cheapshark.com"
 
 def load_history():
     if os.path.exists(HISTORY_FILE):
@@ -72,8 +72,8 @@ def check_steam_sales(history):
         sale_price = d["salePrice"]
         normal_price = d["normalPrice"]
         rating = d["steamRatingPercent"]
-        steam_link = "https://" + f"steampowered.com{app_id}/"
-        img = "https://" + f"steamstatic.com{app_id}/header.jpg"
+        steam_link = "https://store." + f"steampowered.com{app_id}/"
+        img = "https://shared.fastly." + f"steamstatic.com{app_id}/header.jpg"
         text = (
             f"🔥 <b>{title} — скидка {savings}%</b>\n\n"
             f"⭐ <b>Рейтинг в Steam:</b> {rating}% положительных\n"
