@@ -1,0 +1,28 @@
+name: Auto Post Steam Deals
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  workflow_dispatch:
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - name: Run bot
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
+        run: python bot.py
+      - name: Save history
+        run: |
+          git config user.name "Bot"
+          git config user.email "bot@github.com"
+          git add posted.json
+          git commit -m "update history" || exit 0
+          git push
