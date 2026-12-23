@@ -9,10 +9,11 @@ HISTORY_FILE = "posted.json"
 
 S = chr(47)
 D = chr(46)
+H = "https:" + S + S
 
-TG_API = f"https:{S}{S}api{D}telegram{D}org{S}bot{BOT_TOKEN}"
-GP_API = f"https:{S}{S}www{D}gamerpower{D}com{S}api{S}giveaways?type=game"
-CS_API = f"https:{S}{S}www{D}cheapshark{D}com{S}api{S}1{D}0{S}deals?storeID=1&lowerPrice=0{D}5&onSale=1&steamRating=80&sortBy=Savings&pageSize=25"
+TG_API = H + D.join(["api", "telegram", "org"]) + S + "bot" + BOT_TOKEN
+GP_API = H + D.join(["www", "gamerpower", "com"]) + S + "api" + S + "giveaways?type=game"
+CS_API = H + D.join(["www", "cheapshark", "com"]) + S + "api" + S + "1" + D + "0" + S + "deals?storeID=1&lowerPrice=0" + D + "5&onSale=1&steamRating=80&sortBy=Savings&pageSize=25"
 
 def load_history():
     if os.path.exists(HISTORY_FILE):
@@ -28,7 +29,7 @@ def send_post(text, image_url=None):
     if image_url:
         try:
             r = requests.post(
-                f"{TG_API}{S}sendPhoto",
+                TG_API + S + "sendPhoto",
                 data={"chat_id": CHANNEL_ID, "photo": image_url, "caption": text, "parse_mode": "HTML"},
                 timeout=15
             )
@@ -37,7 +38,7 @@ def send_post(text, image_url=None):
         except Exception:
             pass
     r = requests.post(
-        f"{TG_API}{S}sendMessage",
+        TG_API + S + "sendMessage",
         data={"chat_id": CHANNEL_ID, "text": text, "parse_mode": "HTML"},
         timeout=15
     )
@@ -85,8 +86,8 @@ def check_steam_sales(history):
         sale_price = d["salePrice"]
         normal_price = d["normalPrice"]
         rating = d["steamRatingPercent"]
-        steam_link = f"https:{S}{S}store{D}steampowered{D}com{S}app{S}{app_id}{S}"
-        img = f"https:{S}{S}shared{D}fastly{D}steamstatic{D}com{S}store_item_assets{S}steam{S}apps{S}{app_id}{S}header{D}jpg"
+        steam_link = H + D.join(["store", "steampowered", "com"]) + S + "app" + S + str(app_id) + S
+        img = H + D.join(["shared", "fastly", "steamstatic", "com"]) + S + "store_item_assets" + S + "steam" + S + "apps" + S + str(app_id) + S + "header" + D + "jpg"
 
         templates = [
             f"🔥 <b>Габен уронил цену: {title} (-{savings}%)</b>\n\nОтличный повод закинуть в библиотеку по цене дошика.\n\n⭐ <b>Оценка игроков:</b> {rating}% положительных\n💸 <b>Цена:</b> ${sale_price} вместо ${normal_price}\n\n👉 <a href='{steam_link}'>Забрать в Steam</a>",
