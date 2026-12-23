@@ -27,7 +27,6 @@ def get_font(size):
     return ImageFont.load_default()
 
 def get_hard_music(out_mp3="bg_music.mp3"):
-    # Ищем треки с жёстким дропом и динамикой, а не унылый чилл
     queries = ["montagem phonk", "brazilian phonk", "metamorphosis", "aggressive phonk", "rave phonk"]
     q = random.choice(queries)
     api_url = H + D.join(["api", "deezer", "com"]) + S + "search?q=" + q + "&limit=25"
@@ -65,7 +64,6 @@ def make_overlay(hook_text, game_title, sub_text, channel_tag, out_png="overlay.
     img = Image.new("RGBA", (W, H_IMG), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    # Тёмные киношные поля сверху и снизу для идеальной читаемости
     for y in range(0, 540):
         alpha = int(235 * (1 - y / 540))
         draw.line([(0, y), (W, y)], fill=(8, 8, 12, alpha))
@@ -73,7 +71,6 @@ def make_overlay(hook_text, game_title, sub_text, channel_tag, out_png="overlay.
         alpha = int(245 * ((y - 1320) / 600))
         draw.line([(0, y), (W, y)], fill=(8, 8, 12, alpha))
 
-    # 1. Верхний цепляющий хук (крупный белый + жёсткая тень)
     font_hook = get_font(60)
     wrapped_hook = wrap_text(hook_text.upper(), font_hook, 950, draw)
     draw.multiline_text(
@@ -88,7 +85,6 @@ def make_overlay(hook_text, game_title, sub_text, channel_tag, out_png="overlay.
         spacing=12
     )
 
-    # 2. Название игры ярким акцентом под окном геймплея
     font_title = get_font(56)
     wrapped_title = wrap_text(game_title.upper(), font_title, 940, draw)
     draw.multiline_text(
@@ -103,7 +99,6 @@ def make_overlay(hook_text, game_title, sub_text, channel_tag, out_png="overlay.
         spacing=8
     )
 
-    # 3. Выгода и привязка к твоему ТГК снизу
     font_sub = get_font(40)
     wrapped_sub = wrap_text(sub_text, font_sub, 940, draw)
     draw.multiline_text(
@@ -118,7 +113,6 @@ def make_overlay(hook_text, game_title, sub_text, channel_tag, out_png="overlay.
         spacing=8
     )
 
-    # 4. Фирменная плашка твоего ТГ-канала внизу
     if channel_tag:
         font_ch = get_font(38)
         ch_label = f"TG: {channel_tag}  •  ссылка в шапке 👇"
@@ -136,13 +130,11 @@ def build_reels(video_url, hook_text, game_title, sub_text, channel_tag="", out_
     overlay_png = make_overlay(hook_text, game_title, sub_text, channel_tag)
     chosen_music = get_hard_music()
 
-    # Быстрая динамичная нарезка из 4 экшен-сцен по 1.8 сек с разным масштабом (панч-зум в такт басу!)
-    # И сохранением широкого обзора (кроп 4:3 по центру + живой размытый фон), чтобы всё было чётко видно!
     filter_complex = (
-        "[0:v]trim=start=16:duration=1.8,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c0];"
-        "[0:v]trim=start=26:duration=1.8,setpts=PTS-STARTPTS,scale=1620:1215:force_original_aspect_ratio=increase,crop=1080:920[c1];"
-        "[0:v]trim=start=38:duration=1.8,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c2];"
-        "[0:v]trim=start=50:duration=2.0,setpts=PTS-STARTPTS,scale=1680:1260:force_original_aspect_ratio=increase,crop=1080:920[c3];"
+        "[0:v]trim=start=6:duration=1.8,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c0];"
+        "[0:v]trim=start=12:duration=1.8,setpts=PTS-STARTPTS,scale=1620:1215:force_original_aspect_ratio=increase,crop=1080:920[c1];"
+        "[0:v]trim=start=18:duration=1.8,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c2];"
+        "[0:v]trim=start=24:duration=2.0,setpts=PTS-STARTPTS,scale=1680:1260:force_original_aspect_ratio=increase,crop=1080:920[c3];"
         "[c0][c1][c2][c3]concat=n=4:v=1:a=0,eq=contrast=1.15:saturation=1.3[fg];"
         "[fg]split=2[fg_main][fg_bg];"
         "[fg_bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:8,eq=brightness=-0.15[bg];"
@@ -152,19 +144,18 @@ def build_reels(video_url, hook_text, game_title, sub_text, channel_tag="", out_
 
     cmd = ["ffmpeg", "-y", "-i", video_url, "-i", overlay_png]
     if chosen_music:
-        # Берём с 14-й секунды превью Deezer — там самый сочный дроп и бас!
         cmd.extend([
             "-ss", "14", "-i", chosen_music,
             "-filter_complex", filter_complex,
             "-map", "[outv]", "-map", "2:a:0",
-            "-shortest", "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+            "-shortest", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "22",
             "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p", out_mp4
         ])
     else:
         cmd.extend([
             "-filter_complex", filter_complex,
             "-map", "[outv]",
-            "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "22",
             "-pix_fmt", "yuv420p", out_mp4
         ])
 
