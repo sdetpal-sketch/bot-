@@ -8,10 +8,27 @@ S = chr(47)
 D = chr(46)
 H = "https:" + S + S
 
+def get_font(size):
+    font_path = "font.ttf"
+    if not os.path.exists(font_path):
+        font_url = H + D.join(["github", "com"]) + S + "googlefonts" + S + "roboto" + S + "raw" + S + "main" + S + "src" + S + "hinted" + S + "Roboto-Bold" + D + "ttf"
+        try:
+            r = requests.get(font_url, timeout=15)
+            if r.status_code == 200:
+                with open(font_path, "wb") as f:
+                    f.write(r.content)
+        except Exception:
+            pass
+    if os.path.exists(font_path):
+        return ImageFont.truetype(font_path, size)
+    for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"]:
+        if os.path.exists(p):
+            return ImageFont.truetype(p, size)
+    return ImageFont.load_default()
+
 def get_trending_music(out_mp3="bg_music.mp3"):
-    chart_ids = ["0", "113", "116"]
-    cid = random.choice(chart_ids)
-    api_url = H + D.join(["api", "deezer", "com"]) + S + "chart" + S + cid + S + "tracks?limit=30"
+    cid = random.choice(["0", "113", "116"])
+    api_url = H + D.join(["api", "deezer", "com"]) + S + "chart" + S + cid + S + "tracks?limit=25"
     try:
         res = requests.get(api_url, timeout=10).json()
         tracks = [t for t in res.get("data", []) if t.get("preview")]
@@ -23,19 +40,9 @@ def get_trending_music(out_mp3="bg_music.mp3"):
             with open(out_mp3, "wb") as f:
                 f.write(r.content)
             return out_mp3
-    except Exception:
-        pass
+    except Exception as e:
+        print("Music err:", e)
     return None
-
-def get_font(size):
-    paths = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
-    ]
-    for p in paths:
-        if os.path.exists(p):
-            return ImageFont.truetype(p, size)
-    return ImageFont.load_default()
 
 def wrap_text(text, font, max_width, draw):
     words = text.split()
@@ -59,7 +66,7 @@ def make_overlay(hook_text, badge_text, out_png="overlay.png"):
     img = Image.new("RGBA", (W, H_IMG), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    font_hook = get_font(68)
+    font_hook = get_font(66)
     wrapped_hook = wrap_text(hook_text, font_hook, 920, draw)
     bbox_h = draw.multiline_textbbox((0, 0), wrapped_hook, font=font_hook, align="center", spacing=14)
     tw, th = bbox_h[2] - bbox_h[0], bbox_h[3] - bbox_h[1]
@@ -73,7 +80,7 @@ def make_overlay(hook_text, badge_text, out_png="overlay.png"):
     draw.rounded_rectangle([box_x1, box_y1, box_x2, box_y2], radius=32, fill=(15, 15, 20, 225), outline=(255, 255, 255, 60), width=3)
     draw.multiline_text((W // 2, box_y1 + pad_y), wrapped_hook, font=font_hook, fill=(255, 255, 255, 255), anchor="ma", align="center", spacing=14)
 
-    font_badge = get_font(58)
+    font_badge = get_font(56)
     wrapped_badge = wrap_text(badge_text, font_badge, 900, draw)
     bbox_b = draw.multiline_textbbox((0, 0), wrapped_badge, font=font_badge, align="center", spacing=10)
     bw, bh = bbox_b[2] - bbox_b[0], bbox_b[3] - bbox_b[1]
@@ -93,13 +100,15 @@ def build_reels(video_url, hook_text, badge_text, out_mp4="reels_ready.mp4"):
     raw_vid = "raw_trailer.mp4"
     try:
         r = requests.get(video_url, stream=True, timeout=30)
+        print("Trailer status:", r.status_code)
         if r.status_code != 200:
             return None
         with open(raw_vid, "wb") as f:
             for chunk in r.iter_content(chunk_size=1024 * 256):
                 if chunk:
                     f.write(chunk)
-    except Exception:
+    except Exception as e:
+        print("Trailer download err:", e)
         return None
 
     overlay_png = make_overlay(hook_text, badge_text)
@@ -113,7 +122,7 @@ def build_reels(video_url, hook_text, badge_text, out_mp4="reels_ready.mp4"):
         "[base][1:v]overlay=0:0[outv]"
     )
 
-    cmd = ["ffmpeg", "-y", "-ss", "12", "-t", "9", "-i", raw_vid, "-i", overlay_png]
+    cmd = ["ffmpeg", "-y", "-ss", "10", "-t", "9", "-i", raw_vid, "-i", overlay_png]
     if chosen_music:
         cmd.extend(["-ss", "5", "-i", chosen_music])
         cmd.extend([
@@ -131,6 +140,9 @@ def build_reels(video_url, hook_text, badge_text, out_mp4="reels_ready.mp4"):
         ])
 
     res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if res.returncode == 0 and os.path.exists(out_mp4):
+    if res.returncode != 0:
+        print("FFmpeg err:", res.stderr.decode("utf-8", errors="ignore")[-500:])
+        return None
+    if os.path.exists(out_mp4):
         return out_mp4
     return None
