@@ -97,20 +97,6 @@ def make_overlay(hook_text, badge_text, out_png="overlay.png"):
     return out_png
 
 def build_reels(video_url, hook_text, badge_text, out_mp4="reels_ready.mp4"):
-    raw_vid = "raw_trailer.mp4"
-    try:
-        r = requests.get(video_url, stream=True, timeout=30)
-        print("Trailer status:", r.status_code)
-        if r.status_code != 200:
-            return None
-        with open(raw_vid, "wb") as f:
-            for chunk in r.iter_content(chunk_size=1024 * 256):
-                if chunk:
-                    f.write(chunk)
-    except Exception as e:
-        print("Trailer download err:", e)
-        return None
-
     overlay_png = make_overlay(hook_text, badge_text)
     chosen_music = get_trending_music()
 
@@ -122,7 +108,7 @@ def build_reels(video_url, hook_text, badge_text, out_mp4="reels_ready.mp4"):
         "[base][1:v]overlay=0:0[outv]"
     )
 
-    cmd = ["ffmpeg", "-y", "-ss", "10", "-t", "9", "-i", raw_vid, "-i", overlay_png]
+    cmd = ["ffmpeg", "-y", "-ss", "10", "-t", "9", "-i", video_url, "-i", overlay_png]
     if chosen_music:
         cmd.extend(["-ss", "5", "-i", chosen_music])
         cmd.extend([
@@ -141,7 +127,7 @@ def build_reels(video_url, hook_text, badge_text, out_mp4="reels_ready.mp4"):
 
     res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if res.returncode != 0:
-        print("FFmpeg err:", res.stderr.decode("utf-8", errors="ignore")[-500:])
+        print("FFmpeg err:", res.stderr.decode("utf-8", errors="ignore")[-400:])
         return None
     if os.path.exists(out_mp4):
         return out_mp4
