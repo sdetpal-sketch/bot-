@@ -24,8 +24,10 @@ jobs:
         run: python reels_bot.py
       - name: Save reels history
         run: |
-          git config user.name "Bot"
-          git config user.email "bot@github.com"
-          git add -f reels_posted.json
-          git commit -m "update reels history" || exit 0
-          git push origin HEAD
+          if [ -f reels_posted.json ]; then
+            git config user.name "Bot"
+            git config user.email "bot@github.com"
+            git add -f reels_posted.json
+            git commit -m "update reels history" || exit 0
+            git push origin HEAD
+          fi
