@@ -1,6 +1,5 @@
 import os
 import json
-import random
 import requests
 from video_maker import build_reels
 
@@ -29,12 +28,13 @@ def save_reels_hist(hist):
 
 def make_daily_reels():
     hist = load_reels_hist()
-    data = requests.get(STEAM_SPEC, timeout=10).json()
+    data = requests.get(STEAM_SPEC, timeout=15).json()
     specials = data.get("specials", {}).get("items", [])
+    print("Found specials:", len(specials))
 
     for d in specials:
         discount = d.get("discount_percent", 0)
-        if discount < 65:
+        if discount < 50:
             continue
         app_id = d.get("id")
         if not app_id or app_id in hist:
@@ -46,18 +46,19 @@ def make_daily_reels():
 
         video_url = None
         try:
-            app_res = requests.get(STEAM_APP + str(app_id), timeout=10).json()
+            app_res = requests.get(STEAM_APP + str(app_id), timeout=15).json()
             app_info = app_res.get(str(app_id), {}).get("data", {})
             movies = app_info.get("movies", [])
             if movies:
                 mp4_dict = movies[0].get("mp4", {})
                 video_url = mp4_dict.get("480") or mp4_dict.get("max")
-        except Exception:
-            pass
+        except Exception as e:
+            print("App err:", e)
 
         if not video_url:
             continue
 
+        print("Building reels for:", title)
         hook = f"В Steam сейчас отдают {title} за -{discount}%"
         badge = f"~{final_rub} ₽ вместо {orig_rub} ₽ — ссылка в шапке 👇"
         mp4_path = build_reels(video_url, hook, badge)
@@ -74,8 +75,9 @@ def make_daily_reels():
                     TG_API + S + "sendVideo",
                     data={"chat_id": ADMIN_ID, "caption": cap, "parse_mode": "HTML"},
                     files={"video": vf},
-                    timeout=45
+                    timeout=50
                 )
+            print("TG send status:", r.status_code, r.text)
             if r.status_code == 200:
                 hist.append(app_id)
                 save_reels_hist(hist)
