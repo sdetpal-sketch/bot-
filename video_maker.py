@@ -13,7 +13,7 @@ def get_font(size):
     if not os.path.exists(font_path):
         url = H + D.join(["github", "com"]) + S + "JulietaUla" + S + "Montserrat" + S + "raw" + S + "master" + S + "fonts" + S + "ttf" + S + "Montserrat-ExtraBold" + D + "ttf"
         try:
-            r = requests.get(url, timeout=15)
+            r = requests.get(url, timeout=10)
             if r.status_code == 200 and len(r.content) > 20000:
                 with open(font_path, "wb") as f:
                     f.write(r.content)
@@ -34,7 +34,7 @@ def get_hard_music(out_mp3="bg_music.mp3"):
         res = requests.get(api_url, timeout=10).json()
         tracks = [t for t in res.get("data", []) if t.get("preview")]
         if tracks:
-            r = requests.get(random.choice(tracks)["preview"], timeout=15)
+            r = requests.get(random.choice(tracks)["preview"], timeout=10)
             if r.status_code == 200 and len(r.content) > 10000:
                 with open(out_mp3, "wb") as f:
                     f.write(r.content)
@@ -128,23 +128,25 @@ def make_overlay(hook_text, game_title, sub_text, channel_tag, out_png="overlay.
 
 def build_reels(video_url, hook_text, game_title, sub_text, channel_tag="", out_mp4="reels_ready.mp4"):
     raw_local = "raw_part.mp4"
-    dl_cmd = ["ffmpeg", "-y", "-i", video_url, "-t", "42", "-c:v", "libx264", "-preset", "ultrafast", "-an", raw_local]
-    dl_res = subprocess.run(dl_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if dl_res.returncode != 0 or not os.path.exists(raw_local):
-        print("Download err:", dl_res.stderr.decode("utf-8", errors="ignore")[-400:])
+    # Скачиваем сразу в лёгком разрешении 854x480 и жёстко ограничиваем время 25 секундами
+    dl_cmd = ["ffmpeg", "-y", "-i", video_url, "-t", "38", "-vf", "scale=854:480", "-c:v", "libx264", "-preset", "ultrafast", "-an", raw_local]
+    try:
+        dl_res = subprocess.run(dl_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+        if dl_res.returncode != 0 or not os.path.exists(raw_local):
+            return None
+    except subprocess.TimeoutExpired:
         return None
 
     overlay_png = make_overlay(hook_text, game_title, sub_text, channel_tag)
     chosen_music = get_hard_music()
 
-    # 6 динамичных сцен по 2 секунды (итого ~12 секунд живого экшена с чередованием масштаба!)
     filter_complex = (
-        "[0:v]trim=start=5:duration=2.0,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c0];"
-        "[0:v]trim=start=11:duration=2.0,setpts=PTS-STARTPTS,scale=1650:1240:force_original_aspect_ratio=increase,crop=1080:920[c1];"
-        "[0:v]trim=start=17:duration=2.0,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c2];"
-        "[0:v]trim=start=23:duration=2.0,setpts=PTS-STARTPTS,scale=1700:1275:force_original_aspect_ratio=increase,crop=1080:920[c3];"
-        "[0:v]trim=start=29:duration=2.0,setpts=PTS-STARTPTS,scale=1480:1110:force_original_aspect_ratio=increase,crop=1080:920[c4];"
-        "[0:v]trim=start=35:duration=2.2,setpts=PTS-STARTPTS,scale=1720:1290:force_original_aspect_ratio=increase,crop=1080:920[c5];"
+        "[0:v]trim=start=4:duration=2.0,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c0];"
+        "[0:v]trim=start=10:duration=2.0,setpts=PTS-STARTPTS,scale=1650:1240:force_original_aspect_ratio=increase,crop=1080:920[c1];"
+        "[0:v]trim=start=16:duration=2.0,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c2];"
+        "[0:v]trim=start=22:duration=2.0,setpts=PTS-STARTPTS,scale=1700:1275:force_original_aspect_ratio=increase,crop=1080:920[c3];"
+        "[0:v]trim=start=28:duration=2.0,setpts=PTS-STARTPTS,scale=1480:1110:force_original_aspect_ratio=increase,crop=1080:920[c4];"
+        "[0:v]trim=start=33:duration=2.2,setpts=PTS-STARTPTS,scale=1720:1290:force_original_aspect_ratio=increase,crop=1080:920[c5];"
         "[c0][c1][c2][c3][c4][c5]concat=n=6:v=1:a=0,eq=contrast=1.15:saturation=1.3[fg];"
         "[fg]split=2[fg_main][fg_bg];"
         "[fg_bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:8,eq=brightness=-0.15[bg];"
@@ -169,8 +171,10 @@ def build_reels(video_url, hook_text, game_title, sub_text, channel_tag="", out_
             "-pix_fmt", "yuv420p", out_mp4
         ])
 
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if res.returncode != 0:
-        print("FFmpeg err:", res.stderr.decode("utf-8", errors="ignore")[-400:])
+    try:
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=45)
+        if res.returncode != 0:
+            return None
+    except subprocess.TimeoutExpired:
         return None
     return out_mp4 if os.path.exists(out_mp4) else None
