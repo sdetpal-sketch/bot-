@@ -9,7 +9,7 @@ HISTORY_FILE = "posted.json"
 S = chr(47)
 TG_API = f"https:{S}{S}api.telegram.org{S}bot{BOT_TOKEN}"
 GP_API = f"https:{S}{S}gamerpower.com{S}api{S}giveaways?type=game"
-CS_API = f"https:{S}{S}cheapshark.com{S}api{S}1.0{S}deals?storeID=1&lowerPrice=0.5&onSale=1&steamRating=85&sortBy=Savings&pageSize=15"
+CS_API = f"https:{S}{S}cheapshark.com{S}api{S}1.0{S}deals?storeID=1&lowerPrice=0.5&onSale=1&steamRating=80&sortBy=Savings&pageSize=20"
 
 def load_history():
     if os.path.exists(HISTORY_FILE):
@@ -33,12 +33,11 @@ def send_post(text, image_url=None):
         f"{TG_API}{S}sendMessage",
         data={"chat_id": CHANNEL_ID, "text": text, "parse_mode": "HTML"}
     )
-    print("TG response:", r.status_code, r.text)
     return r.status_code == 200
 
 def check_free_games(history):
     r = requests.get(GP_API).json()
-    for item in r[:5]:
+    for item in r[:8]:
         gid = f"free_{item['id']}"
         if gid in history:
             continue
@@ -62,7 +61,7 @@ def check_steam_sales(history):
     deals = requests.get(CS_API).json()
     for d in deals:
         savings = round(float(d["savings"]))
-        if savings < 85:
+        if savings < 80:
             continue
         app_id = d["steamAppID"]
         if not app_id:
@@ -89,6 +88,10 @@ def check_steam_sales(history):
 
 if __name__ == "__main__":
     hist = load_history()
-    if not check_free_games(hist):
-        check_steam_sales(hist)
+    if len(hist) % 2 == 0:
+        if not check_steam_sales(hist):
+            check_free_games(hist)
+    else:
+        if not check_free_games(hist):
+            check_steam_sales(hist)
     save_history(hist)
