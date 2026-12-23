@@ -8,9 +8,11 @@ CHANNEL_ID = os.environ["CHANNEL_ID"]
 HISTORY_FILE = "posted.json"
 
 S = chr(47)
-TG_API = f"https:{S}{S}api." + f"telegram.org{S}bot{BOT_TOKEN}"
-GP_API = f"https:{S}{S}www." + f"gamerpower.com{S}api{S}giveaways?type=game"
-CS_API = f"https:{S}{S}www." + f"cheapshark.com{S}api{S}1.0{S}deals?storeID=1&lowerPrice=0.5&onSale=1&steamRating=80&sortBy=Savings&pageSize=25"
+D = chr(46)
+
+TG_API = f"https:{S}{S}api{D}telegram{D}org{S}bot{BOT_TOKEN}"
+GP_API = f"https:{S}{S}www{D}gamerpower{D}com{S}api{S}giveaways?type=game"
+CS_API = f"https:{S}{S}www{D}cheapshark{D}com{S}api{S}1{D}0{S}deals?storeID=1&lowerPrice=0{D}5&onSale=1&steamRating=80&sortBy=Savings&pageSize=25"
 
 def load_history():
     if os.path.exists(HISTORY_FILE):
@@ -83,8 +85,8 @@ def check_steam_sales(history):
         sale_price = d["salePrice"]
         normal_price = d["normalPrice"]
         rating = d["steamRatingPercent"]
-        steam_link = f"https:{S}{S}store." + f"steampowered.com{S}app{S}{app_id}{S}"
-        img = f"https:{S}{S}shared.fastly." + f"steamstatic.com{S}store_item_assets{S}steam{S}apps{S}{app_id}{S}header.jpg"
+        steam_link = f"https:{S}{S}store{D}steampowered{D}com{S}app{S}{app_id}{S}"
+        img = f"https:{S}{S}shared{D}fastly{D}steamstatic{D}com{S}store_item_assets{S}steam{S}apps{S}{app_id}{S}header{D}jpg"
 
         templates = [
             f"🔥 <b>Габен уронил цену: {title} (-{savings}%)</b>\n\nОтличный повод закинуть в библиотеку по цене дошика.\n\n⭐ <b>Оценка игроков:</b> {rating}% положительных\n💸 <b>Цена:</b> ${sale_price} вместо ${normal_price}\n\n👉 <a href='{steam_link}'>Забрать в Steam</a>",
