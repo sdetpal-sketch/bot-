@@ -27,20 +27,56 @@ def save_history(history):
     with open(HISTORY_FILE, "w") as f:
         json.dump(history[-200:], f)
 
-def send_album_or_photo(text, images):
-    clean_imgs = [img for img in images if img][:4]
-    if len(clean_imgs) >= 2:
-        media = []
+def clean_url(u):
+    if not u:
+        return None
+    return u.split("?")[0]
+
+def send_post_media(text, images, video_url=None):
+    clean_imgs = [clean_url(img) for img in images if clean_url(img)][:4]
+    media = []
+
+    if video_url:
+        media.append({
+            "type": "video",
+            "media": clean_url(video_url),
+            "caption": text,
+            "parse_mode": "HTML"
+        })
+        for img in clean_imgs[:3]:
+            media.append({"type": "photo", "media": img})
+    elif len(clean_imgs) >= 2:
         for i, img in enumerate(clean_imgs):
             item = {"type": "photo", "media": img}
             if i == 0:
                 item["caption"] = text
                 item["parse_mode"] = "HTML"
             media.append(item)
+
+    if len(media) >= 2:
         try:
             r = requests.post(
                 TG_API + S + "sendMediaGroup",
                 data={"chat_id": CHANNEL_ID, "media": json.dumps(media)},
+                timeout=25
+            )
+            if r.status_code == 200:
+                return True
+        except Exception:
+            pass
+
+    if len(clean_imgs) >= 2:
+        media_photos = []
+        for i, img in enumerate(clean_imgs):
+            item = {"type": "photo", "media": img}
+            if i == 0:
+                item["caption"] = text
+                item["parse_mode"] = "HTML"
+            media_photos.append(item)
+        try:
+            r = requests.post(
+                TG_API + S + "sendMediaGroup",
+                data={"chat_id": CHANNEL_ID, "media": json.dumps(media_photos)},
                 timeout=20
             )
             if r.status_code == 200:
@@ -99,7 +135,7 @@ def check_free_games(history):
             f"🎮 <b>Площадка:</b> {plat}</blockquote>\n\n"
             f"👉 <a href='{link}'>Урвать игру бесплатно</a>"
         )
-        if send_album_or_photo(text, [img]):
+        if send_post_media(text, [img]):
             history.append(gid)
             return True
     return False
@@ -111,7 +147,7 @@ def check_steam_sales(history):
         discount = d.get("discount_percent", 0)
         if discount < 65:
             continue
-        app_id = d.get("id")
+        app_id = d["id"]
         if not app_id:
             continue
         gid = f"steam_{app_id}"
@@ -126,18 +162,25 @@ def check_steam_sales(history):
 
         desc = ""
         genres_str = ""
+        video_url = None
         imgs = [d.get("header_image")]
         try:
             app_res = requests.get(STEAM_APP + str(app_id), timeout=10).json()
             app_info = app_res.get(str(app_id), {}).get("data", {})
             raw_desc = app_info.get("short_description", "")
             desc = raw_desc.replace("&quot;", '"').replace("&amp;", "&").strip()
-            if len(desc) > 260:
-                desc = desc[:257] + "..."
+            if len(desc) > 250:
+                desc = desc[:247] + "..."
             genres = [g["description"] for g in app_info.get("genres", [])[:3]]
             if genres:
                 genres_str = ", ".join(genres)
-            screenshots = [s.get("path_thumbnail") for s in app_info.get("screenshots", [])[:3]]
+
+            movies = app_info.get("movies", [])
+            if movies:
+                mp4_dict = movies[0].get("mp4", {})
+                video_url = mp4_dict.get("480") or mp4_dict.get("max")
+
+            screenshots = [s.get("path_full") for s in app_info.get("screenshots", [])[:4]]
             imgs.extend(screenshots)
         except Exception:
             pass
@@ -156,7 +199,7 @@ def check_steam_sales(history):
             f"<blockquote>💸 <b>Цена:</b> ~{final_rub} ₽ (${final_usd:.2f}) вместо {orig_rub} ₽ (${orig_usd:.2f}){genre_line}</blockquote>\n\n"
             f"👉 <a href='{steam_link}'>Забрать в Steam</a>"
         )
-        if send_album_or_photo(text, imgs):
+        if send_post_media(text, imgs, video_url):
             history.append(gid)
             return True
     return False
