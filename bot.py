@@ -1,5 +1,6 @@
 import os
 import json
+import random
 import requests
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
@@ -7,9 +8,9 @@ CHANNEL_ID = os.environ["CHANNEL_ID"]
 HISTORY_FILE = "posted.json"
 
 S = chr(47)
-TG_API = f"https:{S}{S}api.telegram.org{S}bot{BOT_TOKEN}"
-GP_API = f"https:{S}{S}gamerpower.com{S}api{S}giveaways?type=game"
-CS_API = f"https:{S}{S}cheapshark.com{S}api{S}1.0{S}deals?storeID=1&lowerPrice=0.5&onSale=1&steamRating=80&sortBy=Savings&pageSize=20"
+TG_API = f"https:{S}{S}api." + f"telegram.org{S}bot{BOT_TOKEN}"
+GP_API = f"https:{S}{S}www." + f"gamerpower.com{S}api{S}giveaways?type=game"
+CS_API = f"https:{S}{S}www." + f"cheapshark.com{S}api{S}1.0{S}deals?storeID=1&lowerPrice=0.5&onSale=1&steamRating=80&sortBy=Savings&pageSize=25"
 
 def load_history():
     if os.path.exists(HISTORY_FILE):
@@ -23,42 +24,51 @@ def save_history(history):
 
 def send_post(text, image_url=None):
     if image_url:
-        r = requests.post(
-            f"{TG_API}{S}sendPhoto",
-            data={"chat_id": CHANNEL_ID, "photo": image_url, "caption": text, "parse_mode": "HTML"}
-        )
-        if r.status_code == 200:
-            return True
+        try:
+            r = requests.post(
+                f"{TG_API}{S}sendPhoto",
+                data={"chat_id": CHANNEL_ID, "photo": image_url, "caption": text, "parse_mode": "HTML"},
+                timeout=15
+            )
+            if r.status_code == 200:
+                return True
+        except Exception:
+            pass
     r = requests.post(
         f"{TG_API}{S}sendMessage",
-        data={"chat_id": CHANNEL_ID, "text": text, "parse_mode": "HTML"}
+        data={"chat_id": CHANNEL_ID, "text": text, "parse_mode": "HTML"},
+        timeout=15
     )
     return r.status_code == 200
 
 def check_free_games(history):
-    r = requests.get(GP_API).json()
-    for item in r[:8]:
+    r = requests.get(GP_API, timeout=15).json()
+    for item in r[:20]:
+        plat = item.get("platforms", "")
+        if "steam" not in plat.lower() and "epic" not in plat.lower():
+            continue
         gid = f"free_{item['id']}"
         if gid in history:
             continue
         title = item["title"]
         link = item["open_giveaway_url"]
         worth = item["worth"]
-        plat = item["platforms"]
         img = item.get("image")
-        text = (
-            f"🎁 <b>ПОДЪЕХАЛА ХАЛЯВА! {title} за 0₽</b>\n\n"
-            f"💸 <b>Обычная цена:</b> {worth} (сейчас бесплатно!)\n"
-            f"🎮 <b>Платформа:</b> {plat}\n\n"
-            f"👉 <a href='{link}'>Забрать игру бесплатно</a>"
-        )
+
+        templates = [
+            f"🎁 <b>ПОДЪЕХАЛА ХАЛЯВА! {title} отдают за 0₽</b>\n\nЗабираем в библиотеку навсегда, пока лавочку не прикрыли.\n\n💸 <b>Обычная цена:</b> {worth}\n🎮 <b>Где забрать:</b> {plat}\n\n👉 <a href='{link}'>Урвать бесплатно</a>",
+            f"🚨 <b>СРОЧНЫЙ ЛУТ: {title} за 0₽!</b>\n\nОбычно за неё просят {worth}, но прямо сейчас раздают даром.\n\n🕹 <b>Площадка:</b> {plat}\n⏳ <b>Статус:</b> Остаётся на аккаунте навсегда\n\n👉 <a href='{link}'>Забрать в библиотеку</a>",
+            f"🏴‍☠️ <b>Халява дня — {title} (0₽ вместо {worth})</b>\n\nНе проходи мимо, годноту раздают бесплатно. Кидай на акк, потом пройдёшь!\n\n🎮 <b>Платформа:</b> {plat}\n\n👉 <a href='{link}'>Забрать игру</a>"
+        ]
+        text = random.choice(templates)
+
         if send_post(text, img):
             history.append(gid)
             return True
     return False
 
 def check_steam_sales(history):
-    deals = requests.get(CS_API).json()
+    deals = requests.get(CS_API, timeout=15).json()
     for d in deals:
         savings = round(float(d["savings"]))
         if savings < 80:
@@ -73,14 +83,16 @@ def check_steam_sales(history):
         sale_price = d["salePrice"]
         normal_price = d["normalPrice"]
         rating = d["steamRatingPercent"]
-        steam_link = f"https:{S}{S}steampowered.com{S}app{S}{app_id}{S}"
-        img = f"https:{S}{S}steamstatic.com{S}store_item_assets{S}steam{S}apps{S}{app_id}{S}header.jpg"
-        text = (
-            f"🔥 <b>{title} — скидка {savings}%</b>\n\n"
-            f"⭐ <b>Рейтинг в Steam:</b> {rating}% положительных\n"
-            f"💸 <b>Цена:</b> ${sale_price} вместо ${normal_price}\n\n"
-            f"👉 <a href='{steam_link}'>Забрать в Steam</a>"
-        )
+        steam_link = f"https:{S}{S}store." + f"steampowered.com{S}app{S}{app_id}{S}"
+        img = f"https:{S}{S}shared.fastly." + f"steamstatic.com{S}store_item_assets{S}steam{S}apps{S}{app_id}{S}header.jpg"
+
+        templates = [
+            f"🔥 <b>Габен уронил цену: {title} (-{savings}%)</b>\n\nОтличный повод закинуть в библиотеку по цене дошика.\n\n⭐ <b>Оценка игроков:</b> {rating}% положительных\n💸 <b>Цена:</b> ${sale_price} вместо ${normal_price}\n\n👉 <a href='{steam_link}'>Забрать в Steam</a>",
+            f"💣 <b>Жирный скидон в Steam — {title} за -{savings}%</b>\n\nРейтинг {rating}% говорит сам за себя — забираем, пока не вернули фулл-прайс.\n\n💸 <b>Ценник:</b> ${sale_price} (было ${normal_price})\n\n👉 <a href='{steam_link}'>Открыть в Steam</a>",
+            f"⚡ <b>Выносим склад: {title} со скидкой {savings}%</b>\n\nГоднота с рейтингом {rating}% по минималке.\n\n💰 <b>По чём отдают:</b> ${sale_price} вместо ${normal_price}\n\n👉 <a href='{steam_link}'>Лутать в Steam</a>"
+        ]
+        text = random.choice(templates)
+
         if send_post(text, img):
             history.append(gid)
             return True
