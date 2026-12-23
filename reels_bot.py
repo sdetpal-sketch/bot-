@@ -6,6 +6,7 @@ from video_maker import build_reels
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 ADMIN_ID = os.environ["ADMIN_ID"]
+CHANNEL_ID = os.environ.get("CHANNEL_ID", "")
 POSTED_FILE = "posted.json"
 REELS_HISTORY = "reels_posted.json"
 USD_TO_RUB = 81
@@ -67,15 +68,15 @@ def make_daily_reels():
                 continue
 
             hooks = [
-                "ИГРА, ПОСЛЕ КОТОРОЙ ВСЕ ДРУГИЕ КАЖУТСЯ СКУЧНЫМИ",
-                "ПОЧЕМУ ЭТА ИГРА РАЗОРВАЛА TWITCH У БРАТИШКИНА И КОРЕША",
-                "ТОТ САМЫЙ ШЕДЕВР, КОТОРЫЙ ТЫ ВСЁ ЕЩЁ НЕ ПРОШЁЛ",
+                "ИГРА, ПОСЛЕ КОТОРОЙ ВСЕ ОСТАЛЬНЫЕ КАЖУТСЯ СКУЧНЫМИ",
+                "ПОЧЕМУ ЭТА ИГРА РАЗОРВАЛА TWITCH И STEAM",
+                "ТОТ САМЫЙ ШЕДЕВР, КОТОРЫЙ ТЫ ПОЧЕМУ-ТО ЕЩЁ НЕ ПРОШЁЛ",
                 "СЮЖЕТ, КОТОРЫЙ ЛОМАЕТ МОЗГ В ПЕРВЫЕ 15 МИНУТ",
-                "ИГРА, В КОТОРУЮ ЗАЛИПАЕШЬ ДО 5 УТРА"
+                "ИГРА, В КОТОРУЮ ЗАЛИПАЕШЬ ДО 5 УТРА БЕЗ ОСТАНОВКИ"
             ]
-            sub_text = f"Сейчас в Steam за {final_rub} ₽ (-{discount}%) • Ссылка в шапке 👇" if discount > 0 else "Прямая ссылка уже в шапке профиля 👇"
+            sub_text = f"Сейчас в Steam за {final_rub} ₽ (-{discount}%)" if discount > 0 else "Уже в нашей подборке лучших игр"
 
-            mp4_path = build_reels(video_url, random.choice(hooks), title, sub_text)
+            mp4_path = build_reels(video_url, random.choice(hooks), title, sub_text, CHANNEL_ID)
 
             if mp4_path:
                 clean_tag = "".join(c for c in title.lower() if c.isalnum())
@@ -85,8 +86,8 @@ def make_daily_reels():
                     "Взяли бы себе за такой прайс или мимо? 👇"
                 ]
                 cap = (
-                    f"🎬 <b>Готовый Reels (без рекламы в лоб, под нативку):</b>\n\n"
-                    f"<b>{title}</b> — сейчас в Steam со скидкой {discount}% (~{final_rub} ₽). Прямую ссылку закинула в шапку профиля 👆\n\n"
+                    f"🎬 <b>Готовый динамичный Reels (с плашкой твоего ТГК):</b>\n\n"
+                    f"<b>{title}</b> — сейчас в Steam со скидкой {discount}% (~{final_rub} ₽). Прямую ссылку закинула в наш ТГК в шапке профиля 👆\n\n"
                     f"{random.choice(baits)}\n\n"
                     f"#steam #{clean_tag} #игрынапк #вочтопоиграть #геймеры #twitch"
                 )
