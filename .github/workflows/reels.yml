@@ -1,0 +1,31 @@
+name: Make Daily Reels
+
+on:
+  schedule:
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  make-reels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests pillow
+      - name: Build Reels
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          ADMIN_ID: ${{ secrets.ADMIN_ID }}
+        run: python reels_bot.py
+      - name: Save reels history
+        run: |
+          git config user.name "Bot"
+          git config user.email "bot@github.com"
+          git add -f reels_posted.json
+          git commit -m "update reels history" || exit 0
+          git push origin HEAD
