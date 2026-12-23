@@ -9,14 +9,27 @@ D = chr(46)
 H = "https:" + S + S
 
 def get_font(size):
-    for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"]:
+    font_path = "montserrat.ttf"
+    if not os.path.exists(font_path):
+        url = H + D.join(["github", "com"]) + S + "JulietaUla" + S + "Montserrat" + S + "raw" + S + "master" + S + "fonts" + S + "ttf" + S + "Montserrat-ExtraBold" + D + "ttf"
+        try:
+            r = requests.get(url, timeout=15)
+            if r.status_code == 200 and len(r.content) > 20000:
+                with open(font_path, "wb") as f:
+                    f.write(r.content)
+        except Exception:
+            pass
+    if os.path.exists(font_path):
+        return ImageFont.truetype(font_path, size)
+    for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]:
         if os.path.exists(p):
             return ImageFont.truetype(p, size)
     return ImageFont.load_default()
 
-def get_trending_music(out_mp3="bg_music.mp3"):
-    cid = random.choice(["0", "113", "116"])
-    api_url = H + D.join(["api", "deezer", "com"]) + S + "chart" + S + cid + S + "tracks?limit=25"
+def get_phonk_music(out_mp3="bg_music.mp3"):
+    queries = ["phonk", "brazilian phonk", "drift phonk", "cyberpunk beat"]
+    q = random.choice(queries)
+    api_url = H + D.join(["api", "deezer", "com"]) + S + "search?q=" + q + "&limit=30"
     try:
         res = requests.get(api_url, timeout=10).json()
         tracks = [t for t in res.get("data", []) if t.get("preview")]
@@ -46,51 +59,94 @@ def wrap_text(text, font, max_width, draw):
         lines.append(cur)
     return "\n".join(lines)
 
-def make_overlay(hook_text, badge_text, out_png="overlay.png"):
+def make_overlay(hook_text, discount_tag, sub_text, out_png="overlay.png"):
     W, H_IMG = 1080, 1920
     img = Image.new("RGBA", (W, H_IMG), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    font_hook = get_font(64)
-    wrapped_hook = wrap_text(hook_text, font_hook, 920, draw)
-    bbox_h = draw.multiline_textbbox((0, 0), wrapped_hook, font=font_hook, align="center", spacing=14)
-    tw, th = bbox_h[2] - bbox_h[0], bbox_h[3] - bbox_h[1]
+    # Лёгкое затемнение сверху и снизу, чтобы текст читался на 100% на любом экшене
+    for y in range(0, 520):
+        alpha = int(170 * (1 - y / 520))
+        draw.line([(0, y), (W, y)], fill=(0, 0, 0, alpha))
+    for y in range(1320, H_IMG):
+        alpha = int(190 * ((y - 1320) / 600))
+        draw.line([(0, y), (W, y)], fill=(0, 0, 0, alpha))
 
-    bx1, by1 = (W - tw) // 2 - 44, 260
-    bx2, by2 = (W + tw) // 2 + 44, 260 + th + 60
-    draw.rounded_rectangle([bx1, by1, bx2, by2], radius=32, fill=(15, 15, 20, 225), outline=(255, 255, 255, 60), width=3)
-    draw.multiline_text((W // 2, by1 + 30), wrapped_hook, font=font_hook, fill=(255, 255, 255, 255), anchor="ma", align="center", spacing=14)
+    # Верхний эдиторский текст без рамки — белый жирный с жёсткой чёрной обводкой
+    font_hook = get_font(66)
+    wrapped_hook = wrap_text(hook_text.upper(), font_hook, 940, draw)
+    draw.multiline_text(
+        (W // 2, 230),
+        wrapped_hook,
+        font=font_hook,
+        fill=(255, 255, 255, 255),
+        stroke_width=6,
+        stroke_fill=(0, 0, 0, 255),
+        anchor="ma",
+        align="center",
+        spacing=14
+    )
 
-    font_badge = get_font(54)
-    wrapped_badge = wrap_text(badge_text, font_badge, 900, draw)
-    bbox_b = draw.multiline_textbbox((0, 0), wrapped_badge, font=font_badge, align="center", spacing=10)
-    bw, bh = bbox_b[2] - bbox_b[0], bbox_b[3] - bbox_b[1]
+    # Яркая стимовская зелёная плашка со скидкой по центру-низу
+    font_disc = get_font(76)
+    bbox_d = draw.textbbox((0, 0), discount_tag, font=font_disc)
+    dw, dh = bbox_d[2] - bbox_d[0], bbox_d[3] - bbox_d[1]
 
-    gx1, gy1 = (W - bw) // 2 - 46, 1430
-    gx2, gy2 = (W + bw) // 2 + 46, 1430 + bh + 52
-    draw.rounded_rectangle([gx1, gy1, gx2, gy2], radius=28, fill=(76, 107, 34, 245), outline=(164, 208, 7, 255), width=4)
-    draw.multiline_text((W // 2, gy1 + 26), wrapped_badge, font=font_badge, fill=(190, 238, 17, 255), anchor="ma", align="center", spacing=10)
+    px1, py1 = (W - dw) // 2 - 48, 1380
+    px2, py2 = (W + dw) // 2 + 48, 1380 + dh + 44
+    draw.rounded_rectangle([px1, py1, px2, py2], radius=22, fill=(164, 208, 7, 255))
+    draw.text((W // 2, py1 + 20), discount_tag, font=font_disc, fill=(20, 28, 10, 255), anchor="ma")
+
+    # Белая подпись под зелёной плашкой
+    font_sub = get_font(48)
+    wrapped_sub = wrap_text(sub_text, font_sub, 920, draw)
+    draw.multiline_text(
+        (W // 2, py2 + 26),
+        wrapped_sub,
+        font=font_sub,
+        fill=(255, 255, 255, 255),
+        stroke_width=5,
+        stroke_fill=(0, 0, 0, 255),
+        anchor="ma",
+        align="center",
+        spacing=10
+    )
 
     img.save(out_png)
     return out_png
 
-def build_reels(video_url, hook_text, badge_text, out_mp4="reels_ready.mp4"):
-    overlay_png = make_overlay(hook_text, badge_text)
-    chosen_music = get_trending_music()
+def build_reels(video_url, hook_text, discount_tag, sub_text, out_mp4="reels_ready.mp4"):
+    overlay_png = make_overlay(hook_text, discount_tag, sub_text)
+    chosen_music = get_phonk_music()
 
+    # Берём 3 динамичных куска по 2.5 сек из середины/конца трейлера (18с, 32с, 46с) и кропаем на весь экран 9:16
     filter_complex = (
-        "[0:v]split=2[bg][fg];"
-        "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=25:5[bg_blur];"
-        "[fg]scale=1080:-2[fg_scaled];"
-        "[bg_blur][fg_scaled]overlay=(W-w)/2:(H-h)/2[base];"
-        "[base][1:v]overlay=0:0[outv]"
+        "[0:v]trim=start=18:duration=2.6,setpts=PTS-STARTPTS[v0];"
+        "[0:v]trim=start=32:duration=2.6,setpts=PTS-STARTPTS[v1];"
+        "[0:v]trim=start=46:duration=2.6,setpts=PTS-STARTPTS[v2];"
+        "[v0][v1][v2]concat=n=3:v=1:a=0,"
+        "scale=1080:1920:force_original_aspect_ratio=increase,"
+        "crop=1080:1920,"
+        "eq=contrast=1.12:saturation=1.25[bg];"
+        "[bg][1:v]overlay=0:0[outv]"
     )
 
-    cmd = ["ffmpeg", "-y", "-ss", "10", "-t", "9", "-i", video_url, "-i", overlay_png]
+    cmd = ["ffmpeg", "-y", "-i", video_url, "-i", overlay_png]
     if chosen_music:
-        cmd.extend(["-ss", "5", "-i", chosen_music, "-filter_complex", filter_complex, "-map", "[outv]", "-map", "2:a:0", "-shortest", "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p", out_mp4])
+        cmd.extend([
+            "-ss", "6", "-i", chosen_music,
+            "-filter_complex", filter_complex,
+            "-map", "[outv]", "-map", "2:a:0",
+            "-shortest", "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+            "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p", out_mp4
+        ])
     else:
-        cmd.extend(["-filter_complex", filter_complex, "-map", "[outv]", "-map", "0:a?", "-c:v", "libx264", "-preset", "fast", "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p", out_mp4])
+        cmd.extend([
+            "-filter_complex", filter_complex,
+            "-map", "[outv]",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+            "-pix_fmt", "yuv420p", out_mp4
+        ])
 
     res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if res.returncode != 0:
