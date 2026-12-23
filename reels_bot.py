@@ -43,15 +43,14 @@ def make_daily_reels():
             except Exception:
                 pass
 
-    if not steam_ids:
-        try:
-            spec = requests.get(STEAM_SPEC, timeout=15).json()
-            for item in spec.get("specials", {}).get("items", []) + spec.get("top_sellers", {}).get("items", []):
-                aid = item.get("id")
-                if aid and aid not in reels_hist and item.get("discount_percent", 0) >= 40:
-                    steam_ids.append(aid)
-        except Exception:
-            pass
+    try:
+        spec = requests.get(STEAM_SPEC, timeout=15).json()
+        for item in spec.get("specials", {}).get("items", []) + spec.get("top_sellers", {}).get("items", []) + spec.get("coming_soon", {}).get("items", []):
+            aid = item.get("id")
+            if aid and aid not in reels_hist and aid not in steam_ids:
+                steam_ids.append(aid)
+    except Exception:
+        pass
 
     for app_id in steam_ids:
         try:
@@ -78,7 +77,7 @@ def make_daily_reels():
                 continue
 
             gid = f"steam_{app_id}"
-            if gid not in channel_posts and CHANNEL_ID:
+            if gid not in channel_posts and CHANNEL_ID and discount > 0:
                 desc = app_info.get("short_description", "").replace("&quot;", '"').replace("&amp;", "&").strip()
                 if len(desc) > 250:
                     desc = desc[:247] + "..."
@@ -98,19 +97,20 @@ def make_daily_reels():
                     channel_posts.append(gid)
                     save_json(POSTED_FILE, channel_posts)
 
-            # Чередуем жизненные мемы-байты на пересылку другу и мощные геймерские хуки
-            meme_hooks = [
+            # Разнообразные форматы: мемы, интрига, подборки, эмоции, кооп с другом
+            varied_hooks = [
                 "«БРО, ПОГНАЛИ НА ОДНУ КАТОЧКУ И СПАТЬ» — МЫ В 03:45 НОЧИ:",
                 "ОТПРАВЬ ТОМУ САМОМУ ТИММЕЙТУ, С КОТОРЫМ ВЫ ВСЁ ЕЩЁ НЕ ПРОШЛИ ЭТУ ИМБУ",
-                "КОГДА СКИНУЛИСЬ С БРО НА ИГРУ ПО СКИДКЕ И ПРОПАЛИ ИЗ РЕАЛЬНОЙ ЖИЗНИ НА ВЫХОДНЫЕ",
-                "МОЙ МОЗГ НА ПАРАХ ВСПОМИНАЕТ, ЧТО В STEAM СЕЙЧАС ОТДАЮТ ЭТОТ ШЕДЕВР ЗА КОПЕЙКИ",
-                "ТОТ САМЫЙ ДРУГ, КОТОРЫЙ ГОВОРИЛ «ДА ОНА СКУЧНАЯ», А ПОТОМ НАИГРАЛ 300 ЧАСОВ",
+                "СКРЫТЫЙ ШЕДЕВР В STEAM, О КОТОРОМ ПОЧЕМУ-ТО МОЛЧАТ ВСЕ ОБЗОРЩИКИ",
                 "ИГРА, ПОСЛЕ КОТОРОЙ ВСЕ ОСТАЛЬНЫЕ КАЖУТСЯ ПРЕСНЫМИ",
-                "СЮЖЕТ, КОТОРЫЙ ЛОМАЕТ МОЗГ УЖЕ В ПЕРВЫЕ 15 МИНУТ"
+                "СЮЖЕТ, КОТОРЫЙ ЛОМАЕТ МОЗГ УЖЕ В ПЕРВЫЕ 15 МИНУТ ПРОХОЖДЕНИЯ",
+                "ЕСЛИ НЕ ЗНАЕШЬ, ВО ЧТО ЗАЛИПНУТЬ НА ВЫХОДНЫХ — ПРОСТО ПОСМОТРИ ЭТО",
+                "ТОТ САМЫЙ ДРУГ, КОТОРЫЙ ГОВОРИЛ «ДА ОНА СКУЧНАЯ», А ПОТОМ НАИГРАЛ 300 ЧАСОВ",
+                "АТМОСФЕРА ЭТОЙ ИГРЫ ПРОБИВАЕТ ДО МУРАШЕК С ПЕРВОЙ СЕКУНДЫ"
             ]
-            sub_text = f"Сейчас в Steam за {final_rub} ₽ (-{discount}%)" if discount > 0 else "Уже лежит в нашей подборке"
+            sub_text = f"Сейчас в Steam за {final_rub} ₽ (-{discount}%)" if discount > 0 else "Уже есть в нашей подборке лучших игр"
 
-            mp4_path = build_reels(video_url, random.choice(meme_hooks), title, sub_text, CHANNEL_ID)
+            mp4_path = build_reels(video_url, random.choice(varied_hooks), title, sub_text, CHANNEL_ID)
 
             if mp4_path:
                 clean_tag = "".join(c for c in title.lower() if c.isalnum())
@@ -118,13 +118,14 @@ def make_daily_reels():
                     "Отправляй тому самому тиммейту, с кем залетел бы сюда прямо сейчас 👇",
                     "Кто уже проходил — 10/10 или переоценена? Спорим в комментах 👇",
                     "Сколько часов жизни оставили здесь? Пишите в комменты 👇",
-                    "Тегай друга, который вечно говорит «давай по одной и спать» 👇"
+                    "Сохраняй, чтобы не потерять на выходные 🔖"
                 ]
+                price_note = f"сейчас в Steam за ~{final_rub} ₽ (-{discount}%). " if discount > 0 else ""
                 cap = (
-                    f"🎬 <b>Готовый 12-сек мем-Reels (под твой ТГК):</b>\n\n"
-                    f"<b>{title}</b> сейчас в Steam за ~{final_rub} ₽ (-{discount}%). Прямую ссылку оставила в нашем ТГ в шапке профиля 👆\n\n"
+                    f"🎬 <b>Готовый 12-сек Reels:</b>\n\n"
+                    f"<b>{title}</b> {price_note}Прямую ссылку оставила в нашем ТГ в шапке профиля 👆\n\n"
                     f"{random.choice(baits)}\n\n"
-                    f"#steam #{clean_tag} #мемыигры #игрынапк #геймеры #тиммейт"
+                    f"#steam #{clean_tag} #игрынапк #вочтопоиграть #геймеры #мемыигры"
                 )
                 with open(mp4_path, "rb") as vf:
                     r = requests.post(
