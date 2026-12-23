@@ -6,9 +6,10 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 CHANNEL_ID = os.environ["CHANNEL_ID"]
 HISTORY_FILE = "posted.json"
 
-TG_API = "https://api." + "telegram.org/bot" + BOT_TOKEN
-GP_API = "https://www." + "gamerpower.com"
-CS_API = "https://www." + "cheapshark.com"
+S = chr(47)
+TG_API = f"https:{S}{S}api.telegram.org{S}bot{BOT_TOKEN}"
+GP_API = f"https:{S}{S}gamerpower.com{S}api{S}giveaways?type=game"
+CS_API = f"https:{S}{S}cheapshark.com{S}api{S}1.0{S}deals?storeID=1&lowerPrice=0.5&onSale=1&steamRating=85&sortBy=Savings&pageSize=15"
 
 def load_history():
     if os.path.exists(HISTORY_FILE):
@@ -23,15 +24,16 @@ def save_history(history):
 def send_post(text, image_url=None):
     if image_url:
         r = requests.post(
-            f"{TG_API}/sendPhoto",
+            f"{TG_API}{S}sendPhoto",
             data={"chat_id": CHANNEL_ID, "photo": image_url, "caption": text, "parse_mode": "HTML"}
         )
         if r.status_code == 200:
             return True
     r = requests.post(
-        f"{TG_API}/sendMessage",
+        f"{TG_API}{S}sendMessage",
         data={"chat_id": CHANNEL_ID, "text": text, "parse_mode": "HTML"}
     )
+    print("TG response:", r.status_code, r.text)
     return r.status_code == 200
 
 def check_free_games(history):
@@ -72,8 +74,8 @@ def check_steam_sales(history):
         sale_price = d["salePrice"]
         normal_price = d["normalPrice"]
         rating = d["steamRatingPercent"]
-        steam_link = "https://store." + f"steampowered.com{app_id}/"
-        img = "https://shared.fastly." + f"steamstatic.com{app_id}/header.jpg"
+        steam_link = f"https:{S}{S}steampowered.com{S}app{S}{app_id}{S}"
+        img = f"https:{S}{S}steamstatic.com{S}store_item_assets{S}steam{S}apps{S}{app_id}{S}header.jpg"
         text = (
             f"🔥 <b>{title} — скидка {savings}%</b>\n\n"
             f"⭐ <b>Рейтинг в Steam:</b> {rating}% положительных\n"
