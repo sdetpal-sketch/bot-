@@ -31,7 +31,6 @@ def make_daily_reels():
     channel_posts = load_json(POSTED_FILE)
     reels_hist = load_json(REELS_HISTORY)
 
-    # Берём только игры Steam, которые УЖЕ вышли в твоём ТГ-канале (с конца списка — самые свежие)
     steam_ids = []
     for item in reversed(channel_posts):
         if isinstance(item, str) and item.startswith("steam_"):
@@ -57,7 +56,6 @@ def make_daily_reels():
             price_overview = app_info.get("price_overview", {})
             discount = price_overview.get("discount_percent", 0)
             final_rub = round((price_overview.get("final", 0) / 100) * USD_TO_RUB)
-            orig_rub = round((price_overview.get("initial", 0) / 100) * USD_TO_RUB)
 
             movies = app_info.get("movies", [])
             if not movies:
@@ -69,23 +67,28 @@ def make_daily_reels():
                 continue
 
             hooks = [
-                f"ГАБЕН СЛИВАЕТ {title} ПО ЦЕНЕ ШАУРМЫ",
-                f"ЕСЛИ ЕЩЁ НЕ ПРОШЁЛ {title} — СЕЙЧАС САМОЕ ВРЕМЯ",
-                f"В STEAM СЕЙЧАС ОТДАЮТ {title} ЗА КОПЕЙКИ"
+                "ИГРА, ПОСЛЕ КОТОРОЙ ВСЕ ДРУГИЕ КАЖУТСЯ СКУЧНЫМИ",
+                "ПОЧЕМУ ЭТА ИГРА РАЗОРВАЛА TWITCH У БРАТИШКИНА И КОРЕША",
+                "ТОТ САМЫЙ ШЕДЕВР, КОТОРЫЙ ТЫ ВСЁ ЕЩЁ НЕ ПРОШЁЛ",
+                "СЮЖЕТ, КОТОРЫЙ ЛОМАЕТ МОЗГ В ПЕРВЫЕ 15 МИНУТ",
+                "ИГРА, В КОТОРУЮ ЗАЛИПАЕШЬ ДО 5 УТРА"
             ]
-            discount_tag = f"-{discount}%  |  ~{final_rub} ₽" if discount > 0 else "ЗАБИРАЙ В STEAM"
-            sub_text = f"Вместо {orig_rub} ₽ — прямая ссылка в шапке 👇" if orig_rub > 0 else "Прямая ссылка уже в шапке профиля 👇"
+            sub_text = f"Сейчас в Steam за {final_rub} ₽ (-{discount}%) • Ссылка в шапке 👇" if discount > 0 else "Прямая ссылка уже в шапке профиля 👇"
 
-            print("Рендерим лютый эдит для игры из канала:", title)
-            mp4_path = build_reels(video_url, random.choice(hooks), discount_tag, sub_text)
+            mp4_path = build_reels(video_url, random.choice(hooks), title, sub_text)
 
             if mp4_path:
                 clean_tag = "".join(c for c in title.lower() if c.isalnum())
+                baits = [
+                    "Кто уже проходил — 10/10 или переоценена? Пиши в комменты 👇",
+                    "Сколько часов в ней оставили? Делитесь в комментах 👇",
+                    "Взяли бы себе за такой прайс или мимо? 👇"
+                ]
                 cap = (
-                    f"🔥 <b>Готовый эдит для Reels (игра уже в твоём ТГК!):</b>\n\n"
-                    f"Прямая ссылка на <b>{title}</b> со скидкой {discount}% уже ждёт в шапке профиля 👆\n\n"
-                    f"Кидай тиммейту, пока распродажа не кончилась 👇\n\n"
-                    f"#steam #{clean_tag} #игрынапк #скидкистим #геймеры"
+                    f"🎬 <b>Готовый Reels (без рекламы в лоб, под нативку):</b>\n\n"
+                    f"<b>{title}</b> — сейчас в Steam со скидкой {discount}% (~{final_rub} ₽). Прямую ссылку закинула в шапку профиля 👆\n\n"
+                    f"{random.choice(baits)}\n\n"
+                    f"#steam #{clean_tag} #игрынапк #вочтопоиграть #геймеры #twitch"
                 )
                 with open(mp4_path, "rb") as vf:
                     r = requests.post(
@@ -94,7 +97,6 @@ def make_daily_reels():
                         files={"video": vf},
                         timeout=55
                     )
-                print("TG send status:", r.status_code)
                 if r.status_code == 200:
                     reels_hist.append(app_id)
                     save_json(REELS_HISTORY, reels_hist)
