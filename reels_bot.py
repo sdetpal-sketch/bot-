@@ -29,12 +29,11 @@ def save_reels_hist(hist):
 def make_daily_reels():
     hist = load_reels_hist()
     data = requests.get(STEAM_SPEC, timeout=15).json()
-    specials = data.get("specials", {}).get("items", [])
-    print("Found specials:", len(specials))
+    items = data.get("specials", {}).get("items", []) + data.get("top_sellers", {}).get("items", [])
 
-    for d in specials:
+    for d in items:
         discount = d.get("discount_percent", 0)
-        if discount < 50:
+        if discount < 40:
             continue
         app_id = d.get("id")
         if not app_id or app_id in hist:
@@ -50,15 +49,16 @@ def make_daily_reels():
             app_info = app_res.get(str(app_id), {}).get("data", {})
             movies = app_info.get("movies", [])
             if movies:
-                mp4_dict = movies[0].get("mp4", {})
-                video_url = mp4_dict.get("480") or mp4_dict.get("max")
+                m = movies[0]
+                mp4_dict = m.get("mp4", {})
+                video_url = mp4_dict.get("480") or mp4_dict.get("max") or m.get("hls_h264") or m.get("dash_h264")
         except Exception as e:
             print("App err:", e)
 
         if not video_url:
             continue
 
-        print("Building reels for:", title)
+        print("Building reels for:", title, video_url[:40])
         hook = f"В Steam сейчас отдают {title} за -{discount}%"
         badge = f"~{final_rub} ₽ вместо {orig_rub} ₽ — ссылка в шапке 👇"
         mp4_path = build_reels(video_url, hook, badge)
