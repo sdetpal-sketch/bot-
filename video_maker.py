@@ -27,9 +27,9 @@ def get_font(size):
     return ImageFont.load_default()
 
 def get_hard_music(out_mp3="bg_music.mp3"):
-    queries = ["montagem phonk", "brazilian phonk", "metamorphosis", "aggressive phonk", "rave phonk"]
+    queries = ["montagem phonk", "brazilian phonk", "metamorphosis", "aggressive phonk", "rave phonk", "drift phonk"]
     q = random.choice(queries)
-    api_url = H + D.join(["api", "deezer", "com"]) + S + "search?q=" + q + "&limit=25"
+    api_url = H + D.join(["api", "deezer", "com"]) + S + "search?q=" + q + "&limit=30"
     try:
         res = requests.get(api_url, timeout=10).json()
         tracks = [t for t in res.get("data", []) if t.get("preview")]
@@ -64,17 +64,17 @@ def make_overlay(hook_text, game_title, sub_text, channel_tag, out_png="overlay.
     img = Image.new("RGBA", (W, H_IMG), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    for y in range(0, 540):
-        alpha = int(235 * (1 - y / 540))
+    for y in range(0, 560):
+        alpha = int(235 * (1 - y / 560))
         draw.line([(0, y), (W, y)], fill=(8, 8, 12, alpha))
-    for y in range(1320, H_IMG):
-        alpha = int(245 * ((y - 1320) / 600))
+    for y in range(1310, H_IMG):
+        alpha = int(245 * ((y - 1310) / 610))
         draw.line([(0, y), (W, y)], fill=(8, 8, 12, alpha))
 
-    font_hook = get_font(60)
+    font_hook = get_font(56)
     wrapped_hook = wrap_text(hook_text.upper(), font_hook, 950, draw)
     draw.multiline_text(
-        (W // 2, 210),
+        (W // 2, 195),
         wrapped_hook,
         font=font_hook,
         fill=(255, 255, 255, 255),
@@ -85,10 +85,10 @@ def make_overlay(hook_text, game_title, sub_text, channel_tag, out_png="overlay.
         spacing=12
     )
 
-    font_title = get_font(56)
+    font_title = get_font(54)
     wrapped_title = wrap_text(game_title.upper(), font_title, 940, draw)
     draw.multiline_text(
-        (W // 2, 1365),
+        (W // 2, 1360),
         wrapped_title,
         font=font_title,
         fill=(255, 214, 10, 255),
@@ -102,7 +102,7 @@ def make_overlay(hook_text, game_title, sub_text, channel_tag, out_png="overlay.
     font_sub = get_font(40)
     wrapped_sub = wrap_text(sub_text, font_sub, 940, draw)
     draw.multiline_text(
-        (W // 2, 1465),
+        (W // 2, 1460),
         wrapped_sub,
         font=font_sub,
         fill=(240, 240, 245, 255),
@@ -127,25 +127,35 @@ def make_overlay(hook_text, game_title, sub_text, channel_tag, out_png="overlay.
     return out_png
 
 def build_reels(video_url, hook_text, game_title, sub_text, channel_tag="", out_mp4="reels_ready.mp4"):
+    raw_local = "raw_part.mp4"
+    dl_cmd = ["ffmpeg", "-y", "-i", video_url, "-t", "42", "-c:v", "libx264", "-preset", "ultrafast", "-an", raw_local]
+    dl_res = subprocess.run(dl_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if dl_res.returncode != 0 or not os.path.exists(raw_local):
+        print("Download err:", dl_res.stderr.decode("utf-8", errors="ignore")[-400:])
+        return None
+
     overlay_png = make_overlay(hook_text, game_title, sub_text, channel_tag)
     chosen_music = get_hard_music()
 
+    # 6 динамичных сцен по 2 секунды (итого ~12 секунд живого экшена с чередованием масштаба!)
     filter_complex = (
-        "[0:v]trim=start=6:duration=1.8,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c0];"
-        "[0:v]trim=start=12:duration=1.8,setpts=PTS-STARTPTS,scale=1620:1215:force_original_aspect_ratio=increase,crop=1080:920[c1];"
-        "[0:v]trim=start=18:duration=1.8,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c2];"
-        "[0:v]trim=start=24:duration=2.0,setpts=PTS-STARTPTS,scale=1680:1260:force_original_aspect_ratio=increase,crop=1080:920[c3];"
-        "[c0][c1][c2][c3]concat=n=4:v=1:a=0,eq=contrast=1.15:saturation=1.3[fg];"
+        "[0:v]trim=start=5:duration=2.0,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c0];"
+        "[0:v]trim=start=11:duration=2.0,setpts=PTS-STARTPTS,scale=1650:1240:force_original_aspect_ratio=increase,crop=1080:920[c1];"
+        "[0:v]trim=start=17:duration=2.0,setpts=PTS-STARTPTS,scale=1440:1080:force_original_aspect_ratio=increase,crop=1080:920[c2];"
+        "[0:v]trim=start=23:duration=2.0,setpts=PTS-STARTPTS,scale=1700:1275:force_original_aspect_ratio=increase,crop=1080:920[c3];"
+        "[0:v]trim=start=29:duration=2.0,setpts=PTS-STARTPTS,scale=1480:1110:force_original_aspect_ratio=increase,crop=1080:920[c4];"
+        "[0:v]trim=start=35:duration=2.2,setpts=PTS-STARTPTS,scale=1720:1290:force_original_aspect_ratio=increase,crop=1080:920[c5];"
+        "[c0][c1][c2][c3][c4][c5]concat=n=6:v=1:a=0,eq=contrast=1.15:saturation=1.3[fg];"
         "[fg]split=2[fg_main][fg_bg];"
         "[fg_bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:8,eq=brightness=-0.15[bg];"
         "[bg][fg_main]overlay=0:480[composed];"
         "[composed][1:v]overlay=0:0[outv]"
     )
 
-    cmd = ["ffmpeg", "-y", "-i", video_url, "-i", overlay_png]
+    cmd = ["ffmpeg", "-y", "-i", raw_local, "-i", overlay_png]
     if chosen_music:
         cmd.extend([
-            "-ss", "14", "-i", chosen_music,
+            "-ss", "10", "-i", chosen_music,
             "-filter_complex", filter_complex,
             "-map", "[outv]", "-map", "2:a:0",
             "-shortest", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "22",
